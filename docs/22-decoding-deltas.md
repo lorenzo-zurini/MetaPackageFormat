@@ -1065,3 +1065,72 @@ A family that makes a WHOLE unit (ISA 9, LZX: a CAB folder) is used like this (t
   and a `mark` per frame.
 The four AoE2 cabinets (90–95 MB each): records of 79–82 MB (every decision) become 25–26 KB, bit-exact, every installed
 file identical (2026-11-27).
+
+
+## 22.17 VIEW mode (ISA 10, 2026-11-28): a content's file table as data
+
+A codec description makes shipped bytes from content and decisions. A **VIEW** description does the other half of a
+container: run over a content (a disc image, an archive's bytes), it **lists the files in it**, each file's bytes as
+ranges of the content. That listing is a `VIEW` layer's (chapter 04): the install a game reads, made of the original
+media's own bytes, without extracting a byte (the TREE layer, 22.18, builds an install over it).
+
+### 22.17.1 The description
+
+`"MODE": "VIEW"` and `"NAMES"` (how the content writes its names: `utf-8`, `ascii`, `latin-1`, `utf-16be`, `shift-jis`)
+in place of `CODER`; `ISA` 10 or later. A view runs no coder: its ops are `set sta jz jmp call ret assert end` and the
+entry ops below, its values the usual expressions (registers, arithmetic, `byte u16 u32 u16be u32be`, `table`, `arr`,
+`xleft` the content's size past register 0) except the stream's (`bitpos dleft inleft streampos`). Values are **64-bit**
+(a disc passes 4 GiB): arithmetic wraps, a shift of 64 or more is 0, a division by zero refuses the run, a read outside
+the content is 0.
+
+The entry ops build a NAME (bytes, read in `NAMES` when the entry is finished; `/` separates folders, in the encoding's
+own form: `00 2F` in UTF-16BE) and finish an entry:
+
+| op | does |
+|---|---|
+| `ename x n` | the name += content bytes [x, x+n) |
+| `echar c` | the name += the byte c (0..255) |
+| `etab T` | the name += table T, one byte per element |
+| `edir` | the name is a folder; the name starts again |
+| `efinish x n` | the name is a file: content bytes [x, x+n) |
+| `estride x n K s` | a file of n bytes taken K at a time, one run every s bytes from x (a raw 2352-byte CD image: 2048 of every 2352); K is a constant, s ≥ K |
+| `epart x n` | the file being built gets [x, x+n) as its next extent (a file in several extents: UDF) |
+| `efin` | the name is a file of the extents `epart` gave it, in order |
+
+Extents that touch merge into one. A run ends at `end`, with no entry half-built.
+
+### 22.17.2 What a view may list (refused otherwise)
+
+- every extent inside the content; a path whose parts are none empty, `.` or `..`, holding no NUL, `\`, tab or newline;
+- a file listed once (a folder twice is one folder); no file that is also a folder;
+- at most 2^20 entries, names of at most 4096 bytes as built, 2^22 extents in all, calls 1,024 deep, expressions 512
+  deep, and fuel: one unit per op and per name byte (2^34 by default).
+
+A view is data from a peer: a run that passes any limit, or an `assert` that fails (the description's way to say "not
+the container I read"), is refused, never obeyed. A disc whose file system points outside its own image (a PS1
+`DUMMY.CDA` naming the audio track) is the description's to handle: it lists such a file empty.
+
+### 22.17.3 The listing (`.vgview`)
+
+A run's result, canonical: `VGVIEW 1`, then one line per entry in path order (bytewise UTF-8), a folder for every
+ancestor of every path:
+
+```
+VGVIEW 1
+d	DATA
+f	DATA/LEVEL1.BIN	5242880	1048576+5242880
+f	DATA/MOVIE.STR	4096	2097152+2048,2099504+2048
+f	EMPTY.TXT	0	-
+```
+
+`f <path> <size> <off>+<len>,…` (decimal; `-` for no bytes; the size the extents' sum; extents never touching). A
+reader MUST refuse anything else (out of order, a missing folder, touching extents, a size not its extents', an extent
+outside the content). The listing's CID is the view's identity.
+
+### 22.17.4 Status
+
+Engine: `VidyaGodFS/src/viewmode.{h,cpp}` (RunView, DecodeViewName, ViewListing, ReadViewListing), the VIEW layer
+(layerspec `"type": "view"`, a ZipIndex over the content: one extent served in place, several stitched); CLI `view ls`,
+`view verify`. Descriptions (Golden Pass, 2026-11-28): ISO9660 (cooked 2048 and raw 2352-byte images) and Joliet, UDF,
+Xbox XDVDFS, GameCube GCM/FST — the C++ runner's listings are byte-identical to the reference interpreter's on all 29
+discs checked (each already checked against isoinfo, udfinfo, extract-xiso, dolphin-tool).

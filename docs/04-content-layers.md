@@ -19,7 +19,7 @@ Content layers put **files** into the runtime. They are the bulk of any package.
 A file name MUST stay inside the package: no `..` segment, no absolute path. Nodes arrive from peers, and an escaping
 name would make a download write outside the package folder.
 
-## 4.1 The five kinds
+## 4.1 The six kinds
 
 | Type | The bytes are… | Mounted as | Published? |
 |------|----------------|-----------|------------|
@@ -27,6 +27,7 @@ name would make a download write outside the package folder.
 | `FILE` | one regular file | that file, at `TARGET/<its name>` | yes |
 | `DELTA` | a `.vgdelta` over the layers it names | the reconstructed archive's entries, under `TARGET`, read on demand | yes |
 | `CODED` | a record of decisions (chapter 22) | ONE file, `TARGET/<NAME>`: the shipped stream coded back from its content and the record, bit-exact | yes |
+| `VIEW` | a `.vgview` listing (chapter 22.17) | the files the listing finds in its content (a disc image, an archive), under `TARGET`, read from the content in place | yes |
 | `DIR` | a directory tree | its files, under `TARGET` | no: local only |
 
 ### `ZIP`
@@ -155,6 +156,32 @@ the shipped bytes, bit-exact; the package stores what decodes, dedups and deltas
   (no room, content that is not the record's) is remembered as such and leaves the predicted record in use: the same
   bytes, slower. A record claiming a stream far bigger than its content is refused before any scratch is made. Packages
   never carry twins. (Windows: twins are not made yet; predicted records are read as they are.)
+
+### `VIEW`
+
+The files inside a content (a disc image, an archive) as a folder, without extracting or copying anything: a
+**listing** of each file's bytes as ranges of the content, made by a **VIEW description** (ISA 10, chapter 22.17) that
+reads the content's file system (ISO9660, Joliet, UDF, XDVDFS, a GameCube FST, a PAK).
+
+```jsonc
+{ "LABEL": "SSX Tricky (USA) - files", "LAYERS": [
+    { "FILE": "SSX Tricky (USA).iso", "SOURCE": "bafk…disc", "TARGET": "FILES/media" },
+    { "VIEW": "SSX Tricky (USA).vgview", "SOURCE": "bafk…listing", "BASE_SOURCES": ["bafk…disc"],
+      "DESCRIPTION": { "NAME": "Xbox XDVDFS", "ISA": 10, "MODE": "VIEW", "NAMES": "latin-1", "…": "…", "CODE": ["…"] },
+      "TARGET": "FILES/%GameDir%" } ] }
+```
+
+- **Its content is named by CID** (`BASE_SOURCES`, exactly one), like a coded stream's: any `ZIP`, `FILE`, `DELTA` or
+  `CODED` layer in the launch carrying it. The content mounts for its bytes when nothing else shows it.
+- **The listing is the layer's own file** (`VIEW`, a `<name>.vgview`; its `SOURCE` its CID, the view's identity: what a
+  `TREE` names it by). It is canonical text (22.17.3), small (bytes per file, not per byte), and it is what a mount
+  reads: no description runs at a mount. An implementation MUST refuse a listing that is malformed or names a byte
+  outside its content, and then MUST NOT mount the view.
+- **Its description is the layer's own**, inline (`DESCRIPTION`, MODE `VIEW`): how the listing was made, so anyone can
+  check it (`view verify`: the description run over the content gives the listing byte for byte).
+- **Taken like an archive**: placed by `TARGET`, its folders and files selected by a `TAKE` like a zip's members.
+- **Made by** `view ls <description> <content> --out <name>.vgview`; refused unless the run is clean (every file inside
+  the content, every path valid, none listed twice).
 
 ### `DIR`
 
