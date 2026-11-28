@@ -962,8 +962,9 @@ descriptions).
 | Field | |
 |---|---|
 | `NAME` | what it describes (shown in tools and logs) |
-| `ISA` | the instruction set it needs (1–9); a reader refuses a newer one. 3: `huffrun` `byterun`; 4: `(streampos)`; 5: `predict`; 6: `(u16)` `(u32)` `(u16be)` `(u32be)`; 7: the `BITS16M` coder, `rawbytes`, `(div)` `(mod)`, a bounded `huffrun`, codes up to 1024 symbols and 16-bit lengths; 8: `e8frame` `e8end`, `nearest`; 9: the LZX family (`lzxfolder` `lzxend` `lzxsize` `lzxemit`) |
+| `ISA` | the instruction set it needs (1–10); a reader refuses a newer one. 3: `huffrun` `byterun`; 4: `(streampos)`; 5: `predict`; 6: `(u16)` `(u32)` `(u16be)` `(u32be)`; 7: the `BITS16M` coder, `rawbytes`, `(div)` `(mod)`, a bounded `huffrun`, codes up to 1024 symbols and 16-bit lengths; 8: `e8frame` `e8end`, `nearest`; 9: the LZX family (`lzxfolder` `lzxend` `lzxsize` `lzxemit`); 10: VIEW mode (22.17), `SIDES` and the side reads |
 | `CODER` | `BITS` (an LSB-first bit coder, deflate's: `raw`, `huff`, `huffrun`, `byterun`, `rawbytes`), `BITS16M` (ISA 7: bits MSB-first from 16-bit little-endian words, LZX's, the words counted from where the bits begin: after bytes the next bits start a new run of words where they stand, as a container's bitstream begins wherever its block does; the same instructions; `byterun`/`rawbytes` at a word boundary of the bits before them) or `RANGE` (an LZMA-style range coder through adaptive slots: `bit`, `tree`, `rtree`, `direct`, `mlit`) |
+| `SIDES` | ISA 10: how many side inputs it reads, side 0 (the stream itself) among them (at most 16): the layer names the others in its `SIDES` (chapter 04), in order |
 | `SHIFT` | RANGE: how far adaptive slots move (1/2^SHIFT; default 5) |
 | `SLOTS` | RANGE: how many adaptive slots |
 | `WINDOW`, `MAXLEN` | an LZ format's window and longest copy (the generic predictor's bounds) |
@@ -1000,6 +1001,7 @@ is 32-bit unsigned, wrapping; comparisons give 0 or 1; shifts by 32 or more give
 | `(byte a)` | the content byte at place a (0 outside what exists; in DECODE, only bytes before the place exist) |
 | `(u16 a)` `(u32 a)` `(u16be a)` `(u32be a)` | ISA 6: an integer at place a, little- or big-endian (each byte as `(byte)` reads it) |
 | `(table NAME a)` `(arr NAME a)` | a table's or an array's entry (out of range: refused) |
+| `(sbyte K a)` `(su16 K a)` `(su32 K a)` `(slen K)` | ISA 10: side input K's byte, little-endian 16 or 32 bits at absolute place a, or its length (K a number below `SIDES`). Side 0 is the stream itself: the shipped bytes when decoding (a format whose directory sits after its data, read ahead), a view's content; coding has none (refused: a description takes those values from its content, which holds them). Sides 1.. are the files the layer names, read-only, held whole (256 MiB together at most): InstallShield 6's `data1.hdr` beside `data1.cab`. A read past a side's end refuses the run |
 | `(log2slot a)` | 2·⌊log2 a⌋ + the next bit (a below 4: a): LZMA/deflate distance slots |
 | `(bitpos)` | the bit coder's position within its byte (`BITS16M`: within its 16-bit word, 0 right after bytes; word-align = `raw free (and (sub 16 (bitpos)) 15) r`) |
 | `(dleft)` `(xleft)` `(inleft)` | decisions left (CODE), content bytes after the place, shipped bits left (DECODE) |
