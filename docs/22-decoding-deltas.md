@@ -962,9 +962,10 @@ descriptions).
 | Field | |
 |---|---|
 | `NAME` | what it describes (shown in tools and logs) |
-| `ISA` | the instruction set it needs (1–10); a reader refuses a newer one. 3: `huffrun` `byterun`; 4: `(streampos)`; 5: `predict`; 6: `(u16)` `(u32)` `(u16be)` `(u32be)`; 7: the `BITS16M` coder, `rawbytes`, `(div)` `(mod)`, a bounded `huffrun`, codes up to 1024 symbols and 16-bit lengths; 8: `e8frame` `e8end`, `nearest`; 9: the LZX family (`lzxfolder` `lzxend` `lzxsize` `lzxemit`); 10: VIEW mode (22.17), `SIDES` and the side reads |
+| `ISA` | the instruction set it needs (1–10); a reader refuses a newer one. 3: `huffrun` `byterun`; 4: `(streampos)`; 5: `predict`; 6: `(u16)` `(u32)` `(u16be)` `(u32be)`; 7: the `BITS16M` coder, `rawbytes`, `(div)` `(mod)`, a bounded `huffrun`, codes up to 1024 symbols and 16-bit lengths; 8: `e8frame` `e8end`, `nearest`; 9: the LZX family (`lzxfolder` `lzxend` `lzxsize` `lzxemit`); 10: VIEW mode (22.17), `SIDES` and the side reads, `SWAP16` |
 | `CODER` | `BITS` (an LSB-first bit coder, deflate's: `raw`, `huff`, `huffrun`, `byterun`, `rawbytes`), `BITS16M` (ISA 7: bits MSB-first from 16-bit little-endian words, LZX's, the words counted from where the bits begin: after bytes the next bits start a new run of words where they stand, as a container's bitstream begins wherever its block does; the same instructions; `byterun`/`rawbytes` at a word boundary of the bits before them) or `RANGE` (an LZMA-style range coder through adaptive slots: `bit`, `tree`, `rtree`, `direct`, `mlit`) |
 | `SIDES` | ISA 10: how many side inputs it reads, side 0 (the stream itself) among them (at most 16): the layer names the others in its `SIDES` (chapter 04), in order |
+| `SWAP16` | ISA 10: `[[at, n], …]` stream regions the coder reads byte-pair swapped (pairs from `at`; a last odd byte as it is; `n` 4294967295: to the stream's end), in order and apart, at most 16: a format of big-endian 16-bit words read through an LSB-first coder (Installer VISE, bzip2 and RE's PAK through `BITS16M`). The description works on the swapped stream; the layer serves the shipped bytes; side 0 reads them as shipped. Not in a view |
 | `SHIFT` | RANGE: how far adaptive slots move (1/2^SHIFT; default 5) |
 | `SLOTS` | RANGE: how many adaptive slots |
 | `WINDOW`, `MAXLEN` | an LZ format's window and longest copy (the generic predictor's bounds) |
