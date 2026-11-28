@@ -1076,8 +1076,8 @@ media's own bytes, without extracting a byte (the TREE layer, 22.18, builds an i
 
 ### 22.17.1 The description
 
-`"MODE": "VIEW"` and `"NAMES"` (how the content writes its names: `utf-8`, `ascii`, `latin-1`, `utf-16be`, `shift-jis`)
-in place of `CODER`; `ISA` 10 or later. A view runs no coder: its ops are `set sta jz jmp call ret assert end` and the
+`"MODE": "VIEW"` and `"NAMES"` (how the content writes its names: `utf-8`, `ascii`, `latin-1`, `utf-16be`, `cp932`, `cp437`)
+in place of `CODER`; `ISA` 10 or later. `cp932` is Windows-31J (Shift JIS as Windows tools show it: 0x8160 is U+FF5E, never JIS X 0208's U+301C); `cp437` the IBM PC OEM code page (a fixed table). A view runs no coder: its ops are `set sta jz jmp call ret assert end` and the
 entry ops below, its values the usual expressions (registers, arithmetic, `byte u16 u32 u16be u32be`, `table`, `arr`,
 `xleft` the content's size past register 0) except the stream's (`bitpos dleft inleft streampos`). Values are **64-bit**
 (a disc passes 4 GiB): arithmetic wraps, a shift of 64 or more is 0, a division by zero refuses the run, a read outside
@@ -1134,3 +1134,108 @@ Engine: `VidyaGodFS/src/viewmode.{h,cpp}` (RunView, DecodeViewName, ViewListing,
 `view verify`. Descriptions (Golden Pass, 2026-11-28): ISO9660 (cooked 2048 and raw 2352-byte images) and Joliet, UDF,
 Xbox XDVDFS, GameCube GCM/FST — the C++ runner's listings are byte-identical to the reference interpreter's on all 29
 discs checked (each already checked against isoinfo, udfinfo, extract-xiso, dolphin-tool).
+
+
+## 22.18 TREE (2026-11-28): an install over its bases
+
+A `TREE` layer (chapter 04) is an install's files whose bytes come from its bases plus only the bytes no base has. It
+is written to be **read by people** (USER 2026-11-28: "as human readable as possible, while keeping all the other
+achievements"): any zip tool opens it, its table is words, a changed text file is a patch `patch(1)` applies, a new
+text file is itself.
+
+### 22.18.1 The file (`.vgtz`)
+
+A STORE zip (no compression, no encryption; ZIP64 when it needs it). Its members:
+
+| member | holds |
+|---|---|
+| `TREE.txt` | the table (22.18.2) |
+| `add/<path>.add` | a file's new bytes when they are text (22.18.4): the bytes as they are |
+| `add/<path>.add.zst` | a file's new bytes otherwise: zstd's **seekable format** (frames of 256 KiB decompressed, each with zstd's checksum, the seek table in a skippable frame; `zstd -d` reads it, a reader seeks frame by frame) |
+| `patch/<path>.patch` | a changed text file: a unified diff over its base file (22.18.4) |
+
+A reader MUST refuse a `.vgtz` holding any other member, a compressed or encrypted member, a member twice, a file's
+add in both forms, a missing add or patch the table needs, or an add or patch the table does not. The table has one
+form (22.18.2); the members around it are as their writer made them. A writer writes deterministically: `TREE.txt`
+first, then the adds, then the patches, each in path order; names UTF-8, dates 1980-01-01, no extra fields but ZIP64's,
+external attributes 0; an add `.add` when it is text (22.18.4), `.add.zst` otherwise, at zstd level 3 (speed first).
+Its CID is the file it made: another zstd may make other frames of the same bytes.
+
+### 22.18.2 The table (`TREE.txt`)
+
+Canonical text (a reader MUST refuse any other form): `VGTZ 1`, then one line a base or path, fields by tab, every line
+ended by `\n`. `a..b` is the bytes `[a, b)` of the base file.
+
+```
+VGTZ 1
+base	0	bafkrei…halo-1.0-cd
+dir	CONTENT
+same	CONTENT/bitmaps.map	96011264	644	from 0	CONTENT/bitmaps.map
+range	CONTENT/intro.bik	5242880	644	from 0	DATA.BIN	1048576..6291456
+patch	CONTENT/config.txt	2214	644	from 0	CONTENT/config.txt
+pieces	halo.exe	2342912	755	from 0	halo.exe	keep 0..1024, new 16, keep 1040..2000000, zero 4096, new 338816
+new	CONTENT/1050log.ksml	652	644
+link	latest	halo.exe
+```
+
+- `base <i> <cid>`: the bases, numbered 0… in `BASE_SOURCES` order, before any path.
+- `dir <path>`; `link <path> <target>`; a file: `<op> <path> <size> <mode>` and, but for `new`, `from <i> <base path>`:
+  - `same` the base file whole; `range … <a>..<b>` a part of it (`b − a` its size);
+  - `patch` its patch over the base file (`patch/<path>.patch`);
+  - `pieces …  <pieces>`: in order, joined by `, `: `keep a..b` of the base file, `new n` the next `n` bytes of its add,
+    `zero n` zero bytes; no piece empty, two touching pieces of one kind written as one, their sum its size, every byte
+    of its add used;
+  - `new` its add whole (a 0-byte file has none).
+- `<mode>` octal permission bits, or `-` when the source says none. A single-file base (a `FILE`, a `CODED` stream, a
+  per-file `DELTA`) is base path `""`.
+- Paths in bytewise UTF-8 order, each path's parent a `dir` listed before it; paths as a VIEW's (22.17.2). Every size is
+  the op's, and checked when read: a `same` or `range` file's base file must have the size the op says.
+- **One form for each file**: an empty file is `new`; one run of its base file is `range` (`same` when it is the whole
+  file, refused as a `range`); `pieces` keep something of their base (else the file is `new`) and are never one `keep`;
+  a base CID is listed once; a link's target is relative and never leaves the tree from the link's folder (no `/…`,
+  no `..` above the top, no empty part).
+- **A tree lists its whole tree**: a path absent is a file absent; a later build's tree names its predecessor as a base
+  and lists each unchanged file as `same` over it.
+
+### 22.18.3 Limits (a tree comes from a peer)
+
+At most 2^21 entries, 2^22 pieces (all files together), 2^16 bases; `TREE.txt` at most 64 MiB; a patch, the text file
+it is applied to, and the file it makes at most 16 MiB each, and a tree's patches 256 MiB together; a link's target at
+most 4096 bytes, no control byte.
+
+**What a mount checks, and when.** Mounting reads the table and every patch: a table not in its one form, a member set
+not the table's, a base file missing or of another size than its op says, bytes outside a base file, or a patch whose
+grammar, file names (`a/<base path>`, `b/<path>`) or size do not hold (22.18.4) refuse the tree whole: it mounts
+nothing and hides nothing (its bases surface as if it were absent), and its launch re-plans without it. So that a tree of
+thousands of files mounts without a read per file, an add (its seek table, its frames) and a base archive's member are
+opened when first read, and a patch is applied when its file is first read: a bad one then reads as an I/O error
+(`EIO`), logged. Applied patches and decoded frames are held in byte-bounded caches.
+
+### 22.18.4 Text, patches
+
+**Text**: no NUL in its first 64 KiB, and of those bytes 95 % or more printable (≥ 0x20, tab, LF, CR); or UTF-16 behind
+its byte-order mark (`FF FE` little-endian, `FE FF` big-endian), valid throughout.
+
+**A patch** is a unified diff, read strictly so that it means one thing to this reader and to `patch(1)` alike:
+`--- a/<base path>`, `+++ b/<path>`, then one hunk or more in order, none touching the one before; each `@@ -a,n +b,m @@`
+exactly (numbers as written, `a`/`b` the first line, or the line before when its count is 0), its new start where the
+changes before it put it, then exactly `n` old (` `, `-`) and `m` new (` `, `+`) lines, at least one of them a change;
+`\ No newline at end of file` after a side's last line only, nothing of that side after it. Lines split after each
+`\n` (a CR stays in its line, so CRLF files round-trip). A UTF-16 file's patch is over its text as UTF-8, its first
+line `# text utf-16-le` (or `-be`); the result is converted back, its mark kept, and its sizes counted in UTF-16.
+Applying is strict: every context and `-` line matching the base byte for byte, else refused. A patch of no hunk is
+refused (the file is `same`).
+
+**Making one** is deterministic: Myers' line diff over files of at most 2^20 lines (at most 4,096 edit steps and 2^27
+line comparisons, else no patch), 3 lines of context, hunks with 6 lines or fewer between them joined. A file gets a patch only when its base file and it are text of one encoding, the patch is
+smaller than the file plus 64 bytes, and applying it rebuilds the file exactly; otherwise `pieces` or `new`.
+
+### 22.18.5 Making one (`tree make`)
+
+Deterministic: the target in path order; each file matched whole against every base file (by size, a hash, then the
+bytes: `same`); else against the base file of its own path, or of its name when one base file has it: a `patch` when
+22.18.4 allows, else `pieces` (the delta matcher's copy runs `keep`, its literals `new`, zero runs `zero`; one run
+alone a `range`) when a tenth or more comes from the base; else `new`. A target link over 4096 bytes, or one leaving
+the tree, refuses the run; a compressed member of a base is reported and read from nowhere. Permission bits only (`& 0777`, `-` when the source says none). The tree is
+opened and verified file by file, byte for byte against the target, before it is named. A run works on the SSD
+(`--work`).

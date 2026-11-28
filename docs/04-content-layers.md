@@ -19,7 +19,7 @@ Content layers put **files** into the runtime. They are the bulk of any package.
 A file name MUST stay inside the package: no `..` segment, no absolute path. Nodes arrive from peers, and an escaping
 name would make a download write outside the package folder.
 
-## 4.1 The six kinds
+## 4.1 The seven kinds
 
 | Type | The bytes are… | Mounted as | Published? |
 |------|----------------|-----------|------------|
@@ -28,6 +28,7 @@ name would make a download write outside the package folder.
 | `DELTA` | a `.vgdelta` over the layers it names | the reconstructed archive's entries, under `TARGET`, read on demand | yes |
 | `CODED` | a record of decisions (chapter 22) | ONE file, `TARGET/<NAME>`: the shipped stream coded back from its content and the record, bit-exact | yes |
 | `VIEW` | a `.vgview` listing (chapter 22.17) | the files the listing finds in its content (a disc image, an archive), under `TARGET`, read from the content in place | yes |
+| `TREE` | a `.vgtz` (chapter 22.18) | an install's files under `TARGET`, each read from its bases (views, archives, trees, files) or the tree's own adds and patches | yes |
 | `DIR` | a directory tree | its files, under `TARGET` | no: local only |
 
 ### `ZIP`
@@ -182,6 +183,40 @@ reads the content's file system (ISO9660, Joliet, UDF, XDVDFS, a GameCube FST, a
 - **Taken like an archive**: placed by `TARGET`, its folders and files selected by a `TAKE` like a zip's members.
 - **Made by** `view ls <description> <content> --out <name>.vgview`; refused unless the run is clean (every file inside
   the content, every path valid, none listed twice).
+
+### `TREE`
+
+An install as a tree of files over the bytes of its **bases**: the original media seen through `VIEW`s, archives
+(`ZIP`, a `DELTA`'s rebuilt zip), other `TREE`s, single files (`FILE`, `CODED`, a per-file `DELTA`), plus only the bytes
+no base has. Nothing is extracted; each file is read from its bases where they lie. Its file, a `.vgtz`, is a STORE zip
+anyone can open and read: `TREE.txt`, one line a path in words (`same`, `range`, `patch`, `pieces`, `new`, `dir`,
+`link`); a changed text file as a unified diff (`patch/<path>.patch`); a new file's bytes as themselves when text
+(`add/<path>.add`), seekable zstd otherwise (`add/<path>.add.zst`).
+
+```jsonc
+{ "TREE": "Burnout 3 - installed.vgtz", "SOURCE": "bafk…tree", "SIZE": 64274,
+  "BASE_SOURCES": ["bafk…listing"], "TARGET": "FILES/%GameDir%/Game" }
+```
+
+```
+VGTZ 1
+base	0	bafk…listing
+same	Data/LEVEL1.BIN	5242880	644	from 0	DATA/LEVEL1.BIN
+patch	Data/config.ini	812	644	from 0	DATA/CONFIG.INI
+new	Data/save.cfg	7	644
+```
+
+- **Its bases are named by CID** (`BASE_SOURCES`, in the order its table numbers them; `[]` for none, a tree of its own
+  bytes). A base CID that two layers of the launch carry with different bytes (the same record over other bases) is
+  refused, never resolved to one of them. Bases are the raw media files themselves (a disc's tracks, its cue), each a
+  `FILE` layer, never a member of a zip.
+- **A tree lists its whole tree**: an entry absent is a file absent (it has no delete op); a later build's tree names
+  its predecessor as a base and lists each unchanged file as `same` over it.
+- **It hides its bases at its place** (like a delta); a base only it reads mounts for its bytes or files only.
+- **Refused whole** when its table, its members or a patch do not hold, or a base file is missing or of another size
+  (chapter 22.18.3): it then mounts and hides nothing. Its adds and its bases' archive members are opened when first
+  read, so a tree of thousands of files mounts without a read per file; a bad one then reads as an I/O error.
+- **Made by** `tree make` (chapter 22.18.5), verified file by file before it is written; `tree ls` prints its table.
 
 ### `DIR`
 
