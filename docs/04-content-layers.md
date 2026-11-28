@@ -173,7 +173,7 @@ reads the content's file system (ISO9660, Joliet, UDF, XDVDFS, a GameCube FST, a
 ```
 
 - **Its content is named by CID** (`BASE_SOURCES`, exactly one), like a coded stream's: any `ZIP`, `FILE`, `DELTA` or
-  `CODED` layer in the launch carrying it. The content mounts for its bytes when nothing else shows it.
+  `CODED` layer in the launch carrying it. The content mounts for its bytes when nothing else shows it, and the view hides it at its own place (like a delta its bases): a disc a tree reads through a view is hidden at the tree's place too, and shows only where a layer of its own places it elsewhere.
 - **The listing is the layer's own file** (`VIEW`, a `<name>.vgview`; its `SOURCE` its CID, the view's identity: what a
   `TREE` names it by). It is canonical text (22.17.3), small (bytes per file, not per byte), and it is what a mount
   reads: no description runs at a mount. An implementation MUST refuse a listing that is malformed or names a byte
