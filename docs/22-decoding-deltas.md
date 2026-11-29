@@ -1185,7 +1185,8 @@ A reader MUST refuse a `.vgtz` holding any other member, a compressed or encrypt
 add in both forms, a missing add or patch the table needs, or an add or patch the table does not. The table has one
 form (22.18.2); the members around it are as their writer made them. A writer writes deterministically: `TREE.txt`
 first, then the adds, then the patches, each in path order; names UTF-8, dates 1980-01-01, no extra fields but ZIP64's,
-external attributes 0; an add `.add` when it is text (22.18.4), `.add.zst` otherwise, at zstd level 3 (speed first).
+external attributes 0; an add `.add` when it is text (22.18.4), `.add.zst` otherwise, at zstd level 19 (a tree is made once and read often:
+zstd reads every level at the same speed; trees made before 2026-11-29 used level 3 and stay valid).
 Its CID is the file it made: another zstd may make other frames of the same bytes.
 
 ### 22.18.2 The table (`TREE.txt`)
