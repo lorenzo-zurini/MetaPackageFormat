@@ -1100,9 +1100,16 @@ own form: `00 2F` in UTF-16BE) and finish an entry:
 | `efinish x n` | the name is a file: content bytes [x, x+n) |
 | `estride x n K s` | a file of n bytes taken K at a time, one run every s bytes from x (a raw 2352-byte CD image: 2048 of every 2352); K is a constant, s ≥ K |
 | `epart x n` | the file being built gets [x, x+n) as its next extent (a file in several extents: UDF) |
-| `efin` | the name is a file of the extents `epart` gave it, in order |
+| `wbyte c` | the file being built gets the byte c (0..255), WRITTEN: a byte of the view's own, not the content's |
+| `wtab T` | the file being built gets table T, one written byte per element (each 0..255) |
+| `efin` | the name is a file of its parts, in order: the extents `epart` gave it and the bytes `wbyte`/`wtab` wrote |
 
-Extents that touch merge into one. A run ends at `end`, with no entry half-built.
+Extents that touch merge into one; written bytes in a row are one written part. A run ends at `end`, with no entry
+half-built.
+
+Written bytes are what a format holds as numbers and a reader wants as a file: the cue sheet of an absorbed disc
+(written from its table of contents in TABLES), the header of a WAV over a CD-DA track's samples (written, then `epart`
+of the samples). At most 16 MiB written a file, 64 MiB a view; one unit of fuel per written byte.
 
 ### 22.17.2 What a view may list (refused otherwise)
 
@@ -1129,14 +1136,23 @@ f	EMPTY.TXT	0	-
 ```
 
 `f <path> <size> <off>+<len>,…` (decimal; `-` for no bytes; the size the extents' sum; extents never touching). A
-reader MUST refuse anything else (out of order, a missing folder, touching extents, a size not its extents', an extent
-outside the content). The listing's CID is the view's identity.
+file with written bytes marks its written parts `w<off>+<len>` (offsets into its written bytes: each the next ones, in
+order, all of them used, never two written parts in a row) and has a fifth field, its written bytes in lowercase hex:
+
+```
+f	DISC.cue	213	w0+213	46494c4520...
+f	TRACK02.wav	1234	w0+44,37785600+1190
+```
+
+(the second line's fifth field left out here). A reader MUST refuse anything else (out of order, a missing folder,
+touching extents, a size not its extents', an extent outside the content, written bytes malformed or unused). A file
+with no written bytes lists exactly as before. The listing's CID is the view's identity.
 
 ### 22.17.4 Status
 
 Engine: `VidyaGodFS/src/viewmode.{h,cpp}` (RunView, DecodeViewName, ViewListing, ReadViewListing), the VIEW layer
 (layerspec `"type": "view"`, a ZipIndex over the content: one extent served in place, several stitched); CLI `view ls`,
-`view verify`. Descriptions (Golden Pass, 2026-11-28): ISO9660 (cooked 2048 and raw 2352-byte images) and Joliet, UDF,
+`view verify`, `view cat` (one listed file's bytes). Descriptions (Golden Pass, 2026-11-28): ISO9660 (cooked 2048 and raw 2352-byte images) and Joliet, UDF,
 Xbox XDVDFS, GameCube GCM/FST — the C++ runner's listings are byte-identical to the reference interpreter's on all 29
 discs checked (each already checked against isoinfo, udfinfo, extract-xiso, dolphin-tool).
 
