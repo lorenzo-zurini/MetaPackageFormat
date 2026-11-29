@@ -33,7 +33,8 @@ A `NODE` layer whose CID is not in the library is reported as missing, and a val
 ## 5.2 `TAKE`: selecting part of a node
 
 `TAKE` is a list. Each selection is either an address string or an `[address, new name]` pair. An address that no
-selection matches is not taken.
+selection matches is not taken. No `TAKE` takes everything; an EMPTY one (`"TAKE": []`) takes nothing: the node is
+contained for its bytes alone (a disc a later layer reads, shown by no address of its own).
 
 **Files are left-stripped**: a taken item lands under the `TARGET` by its own name, not its full path.
 

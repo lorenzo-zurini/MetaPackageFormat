@@ -12,7 +12,7 @@ Content layers put **files** into the runtime. They are the bulk of any package.
 | `SOURCE` | (`ZIP` `FILE` `DELTA` `CODED`) the CID of the file's bytes: how to obtain it when absent (chapter 15) |
 | `SIZE` | (`ZIP` `FILE` `DELTA` `CODED`) its size in bytes, stamped at publish: a download-total hint, not an integrity check |
 | `TARGET` | the `FILES` address the content is placed under (default `FILES`, the root of the current placement) |
-| `BASE_SOURCES` | (`DELTA` `CODED`, required) the `SOURCE` CIDs of the layers whose bytes, concatenated in that order, are the delta's base (`[]`: a delta over nothing, the file stored compressed); for `CODED`, exactly one: its content |
+| `BASE_SOURCES` | (`DELTA` `CODED`, required) the `SOURCE` CIDs of the layers whose bytes, concatenated in that order, are the delta's base (`[]`: a delta over nothing, the file stored compressed); for `CODED`, exactly one: its content (with `DECODED`: its stream); a `VIEW`'s may name a CID again (a disc whose tracks repeat): joined in order |
 | `DESCRIPTION` | (`CODED`, required) the format's coding description, inline: an object (chapter 22 §22.16) |
 | `NAME` | (`CODED`, required) the file name the shipped stream appears by, in `TARGET` |
 
