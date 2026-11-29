@@ -48,7 +48,7 @@ available authored terminal is preferred.
 
 ```
 function ResolveChain(library, launch, entry, pinned):
-    if pinned is empty and entry.RECOMMENDEDRUNNER names a runner (by its entry label) serving entry.HOST:
+    if pinned is empty and entry.RECOMMENDEDRUNNER names a runner (by its node's LABEL) serving entry.HOST:
         pinned = [that runner]                  # a soft pin: honoured only where a pin would be, below
     start  = entry.HOST
     goal   = machine platform
