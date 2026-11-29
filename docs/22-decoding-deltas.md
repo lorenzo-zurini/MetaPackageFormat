@@ -971,7 +971,7 @@ descriptions).
 | `WINDOW`, `MAXLEN` | an LZ format's window and longest copy (the generic predictor's bounds) |
 | `LEN1SLOT`, `HISTORY`, `TOKEN` | the generic predictor's view of an LZ format's tokens (`HISTORY: {FROM, COUNT}` repeat-distance registers; `TOKEN: {KIND, LENGTH, SLOT, DISTANCE}` registers) |
 | `REGISTERS` | names for registers 0–63 (`{ "left": 52 }`); register 0 is the place in the content |
-| `TABLES` | named constant tables (lists of numbers) |
+| `TABLES` | named constant tables (lists of numbers): at most 256, each at most 2^20 numbers, 2^24 together |
 | `ARRAYS` | named arrays (`SIZE`, `INIT`: the first values, the rest 0), written by `sta`, read by `(arr …)` |
 | `HUFFS` | names of the Huffman codes `build` makes |
 | `ENTRY` | the label the stream starts at; `TOKEN_ENTRY`: the token program a PRICE run calls |
