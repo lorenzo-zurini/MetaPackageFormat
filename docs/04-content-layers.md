@@ -140,8 +140,10 @@ the shipped bytes, bit-exact; the package stores what decodes, dedups and deltas
 - **Its side inputs are named by CID too** (ISA 10, `SIDES`: a list, in order, as many as its description's `SIDES`
   beyond the stream itself): read-only files its description reads beside the stream (an InstallShield cab's
   `data1.hdr`), any layer in the launch carrying bytes (`ZIP`, `FILE`, `DELTA`, `CODED`). The record is bound to them: it holds each side input's length and digest, and read against other bytes it is refused. A side input is mounted for its bytes
-  when nothing shows it, and stays a file where something does (unlike the content, which never shows). A `VIEW` may
-  name `SIDES` the same way; they matter where its listing is made and verified, not where it is mounted.
+  when nothing shows it, and stays a file where something does (unlike the content, which never shows), except where
+  whatever hides the coded stream hides it too (a tree over the coded stream's place). A `VIEW` may
+  name `SIDES` the same way; they matter where its listing is made and verified, not where it is mounted (a mount names
+  them only so that wherever the view is hidden, under the tree that reads it, its side inputs are hidden too).
 - **Its description is the layer's own** (USER 2026-11-27: "the description needs to exist in the nodes that have that
   format"): data inline in `DESCRIPTION` (22.16), never a file, never a reference. It MUST read and validate; a node
   carrying one that does not is refused where nodes are checked. Each node coding a format carries its copy (a record
