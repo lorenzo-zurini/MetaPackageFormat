@@ -199,11 +199,13 @@ argument sees its value.
 - **On a declaration** (or its `UI`): the variable's value is `""` when the condition does not hold (§8.3).
 - **On an `EDIT` op**: that op is skipped.
 
-**Layer `WHEN`s are read before expansion** (phase 1 of resolution, chapter 12 §12.1). They see the instance's values,
-the per-launch overrides, the built-ins (`%UID%`, `%PackageUID%`, the screen size), and the `DEFAULT`s of `VARS`
-layers that are themselves ungated and reached only through ungated `NODE` layers. A layer `WHEN` cannot read a
-variable that is declared only inside a gated layer (it would be circular); a validator refuses it. Declaration and
-op `WHEN`s are read after composition, against every variable.
+**Layer `WHEN`s are read against the final variables** (phase 1 of resolution, chapter 12 §12.1). They see the
+instance's values, the per-launch overrides, the built-ins (`%UID%`, `%PackageUID%`, the screen size), and every
+variable as it stands after the declarations of every applied graft and layer, gated ones included: the gates are
+decided, the declarations they let in are read, and the gates are decided again, until the variables they read no
+longer change. A gate whose outcome changes a variable it reads (a cycle: a layer that, applied, unsets its own
+condition, or two layers that switch each other) never settles and is refused. Declaration and op `WHEN`s are read
+after composition, against every variable.
 
 **Grammar.**
 

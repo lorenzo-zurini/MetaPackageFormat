@@ -7,9 +7,12 @@ way, from its own node.
 ## 12.1 Phases
 
 1. **Variables for `WHEN`.** Collect what a layer `WHEN` may read: the instance's values and per-launch overrides, the
-   built-ins (`%UID%`, `%PackageUID%`, the screen size, the runner's anchors), and the `DEFAULT`s of ungated `VARS`
-   layers reached through ungated `NODE` layers, in list order (the ticked parts' included, since they follow the
-   variant). This phase reads the lists, not the composition, so nothing is circular. **Membership**: a `WHEN` naming a
+   built-ins (`%UID%`, `%PackageUID%`, the screen size, the runner's anchors), and the declarations of every applied
+   graft and `VARS` layer, gated ones included, in list order (the ticked parts' included, since they follow the
+   variant). Gates and variables are settled together: decide every layer `WHEN` against the variables so far, read
+   the declarations the applied layers bring, and decide again, until the variables a `WHEN` reads stop changing. A
+   set of gates that never settles (a layer whose own declarations unset its condition, two layers that switch each
+   other) is a cycle and is refused. **Membership**: a `WHEN` naming a
    node CID is decided on the final composition, by a fixpoint: compose with every such condition guessed, read which
    nodes the composition holds, decide the conditions again, until nothing changes. A set of conditions that never
    settles (a node in only when it is out) is refused with the nodes it names (chapter 08 §8.6). An implementation MAY
